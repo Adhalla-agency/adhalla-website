@@ -4,7 +4,7 @@ import {createCampaignClient} from './campaigns-client.js?v=0.36';
 import {firebaseConfig} from './firebase-config.js';
 import {confirmationState,matchesSavedProfile,detailLists,emptyDetails,discoveryText} from './business-profile-client.js?v=0.36';
 import {renderKnowledge,knowledgePending} from './company-knowledge.js?v=0.38';
-import {firstIsland,renderVoyage} from './voyage.js?v=0.3';
+import {firstIsland,renderVoyage} from './voyage.js?v=0.4';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js';
 import {getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, setPersistence, browserSessionPersistence} from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js';
 import {getFirestore, doc, onSnapshot, setDoc, updateDoc, serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js';
@@ -17,12 +17,12 @@ let registered=false,registering=false,permanentId=null,questionsUI=null;const q
 let user = null, savedWorkspace = null, unsubscribe = null, epoch = 0, canSave = false, dirty = false;
 let businessConfirmation=null,confirmationBusy=false,confirmationEpoch=0;
 let detailsDirty=false,discoveryJob=null,discoveryBusy=false,discoveryEpoch=0,discoveryError='',formRevision=0;
-const voyageApi=createCampaignClient();let voyageConnections=null,voyageConnectionEpoch=0,voyageMilestone=null;
-function showVoyage(){renderVoyage($('voyage'),firstIsland(businessConfirmation,voyageConnections),voyageMilestone);}
+const voyageApi=createCampaignClient();let voyageConnections=null,voyageConnectionEpoch=0,voyageMilestone=null,voyageNext=null;
+function showVoyage(){renderVoyage($('voyage'),firstIsland(businessConfirmation,voyageConnections),voyageMilestone,voyageNext);}
 async function refreshVoyageMilestone(){
  if(!user)return;const captured=epoch;
  try{const data=await voyageApi.read('/workspaces/'+encodeURIComponent(user.uid)+'/voyage');
-  if(captured!==epoch)return;voyageMilestone=data.first_island;showVoyage();
+  if(captured!==epoch)return;voyageMilestone=data.first_island;voyageNext=data.next_steps;showVoyage();
  }catch{} // A missing or temporarily unavailable achievement must never block the workspace.
 }
 async function refreshVoyageConnections(){
@@ -155,7 +155,7 @@ onAuthStateChanged(auth, current => {
   const thisEpoch = ++epoch;
   unsubscribe?.(); unsubscribe = null;
   user = current;
-  voyageConnections=null;voyageMilestone=null;++voyageConnectionEpoch;voyageApi.start(current);
+  voyageConnections=null;voyageMilestone=null;voyageNext=null;++voyageConnectionEpoch;voyageApi.start(current);
   clearWorkspace(); message('');
   $('authGate').hidden = !!current;
   $('appShell').hidden = !current;
