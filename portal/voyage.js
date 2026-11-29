@@ -11,7 +11,7 @@ export function firstIsland(profile, connections) {
   return {company, analytics, advertising, reached: company && analytics && advertising};
 }
 
-export function renderVoyage(root, state, milestone = null, next = null, journey = null) {
+export function renderVoyage(root, state, milestone = null, next = null, journey = null, evidence = null) {
   state = {...state, reached: state.reached || !!milestone};
   const items = [
     [state.company, 'Ettevõtte info on täidetud ja kinnitatud', '#business'],
@@ -39,7 +39,8 @@ export function renderVoyage(root, state, milestone = null, next = null, journey
   const earned = journey?.earned || {};
   const count = ['gtm_connected','conversion_tested','campaign_enabled'].filter(key=>!!earned[key]).length;
   const ship = root.querySelector('[data-voyage-ship]');
-  ship.style.left = state.reached ? `${37 + count * 17}%` : '15%';
+  ship.style.left = state.reached ? `${34 + count * 13}%` : '13%';
+  root.querySelector('.voyage-map')?.style.setProperty('--voyage-route', state.reached ? `${38 + count * 13}%` : '13%');
   const destination = root.querySelector('[data-destination-dialog]');
   if (destination && !destination.dataset.initialized) {
     destination.dataset.initialized='true';
@@ -58,7 +59,12 @@ export function renderVoyage(root, state, milestone = null, next = null, journey
       mark.className=done?'voyage-mark done':'voyage-mark'; mark.textContent=done?'✓':'○';
       mark.setAttribute('aria-label',done?'Kontrollitud':'Vajab kontrolli'); link.type='button';
       link.textContent=label+(earned[key]?' · saavutus olemas':' · veel saavutamata')+(done?' · praegu kontrollitud':' · praegune seis vajab kontrolli'); li.append(mark,link); nextList.append(li);
-      link.addEventListener('click',()=>{const box=root.querySelector('[data-step-dialog]');if(!box)return;box.querySelector('[data-step-title]').textContent=label;box.querySelector('[data-step-description]').textContent=description;box.querySelector('[data-step-status]').textContent=(earned[key]?'Saavutus on salvestatud. ':'Saavutus on veel täitmata. ')+(done?'Praegune seis on kontrollitud.':'Praegune seis vajab kontrolli.');box.querySelector('[data-step-link]').href=href;if(!box.open)box.showModal();});
+      link.addEventListener('click',()=>{const box=root.querySelector('[data-step-dialog]');if(!box)return;box.querySelector('[data-step-title]').textContent=label;box.querySelector('[data-step-description]').textContent=description;box.querySelector('[data-step-status]').textContent=(earned[key]?'Saavutus on salvestatud. ':'Saavutus on veel täitmata. ')+(done?'Praegune seis on kontrollitud.':'Praegune seis vajab kontrolli.');
+        const date=value=>{const d=new Date(value);return value && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat('et-EE',{dateStyle:'medium',timeStyle:'short'}).format(d) : null;};
+        const sources={gtm_connected:'GTM-i ühenduse kontroll',conversion_tested:'Mõõtmisandmete kontroll',campaign_enabled:'Google Adsi kampaania oleku kontroll'};
+        const checked=date(evidence?.[key]?.checked_at), awarded=date(earned[key]);
+        box.querySelector('[data-step-evidence]').textContent=`${sources[key]}: ${checked || 'kuupäev puudub'}.${awarded ? ` Saavutus salvestati: ${awarded}.` : ''}`;
+        const action=box.querySelector('[data-step-link]'); action.href=href;action.textContent=key==='gtm_connected'?'Ava ühendused':key==='conversion_tested'?'Ava diagnostika':'Ava kampaaniad';if(!box.open)box.showModal();});
     }
   }
   const dialog = root.querySelector('[data-island-dialog]');
