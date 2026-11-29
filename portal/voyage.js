@@ -11,7 +11,7 @@ export function firstIsland(profile, connections) {
   return {company, analytics, advertising, reached: company && analytics && advertising};
 }
 
-export function renderVoyage(root, state, milestone = null, next = null) {
+export function renderVoyage(root, state, milestone = null, next = null, journey = null) {
   state = {...state, reached: state.reached || !!milestone};
   const items = [
     [state.company, 'Ettevõtte info on täidetud ja kinnitatud', '#business'],
@@ -36,17 +36,29 @@ export function renderVoyage(root, state, milestone = null, next = null) {
     item.append(mark, link); list.append(item);
   }
   root.querySelector('[data-voyage-ship]').classList.toggle('arrived', state.reached);
+  const earned = journey?.earned || {};
+  const count = ['gtm_connected','conversion_tested','campaign_enabled'].filter(key=>!!earned[key]).length;
+  const ship = root.querySelector('[data-voyage-ship]');
+  ship.style.left = state.reached ? `${37 + count * 17}%` : '15%';
+  const destination = root.querySelector('[data-destination-dialog]');
+  if (destination && !destination.dataset.initialized) {
+    destination.dataset.initialized='true';
+    root.querySelector('[data-destination-open]').addEventListener('click',()=>{if(!destination.open)destination.showModal();});
+    destination.addEventListener('click',event=>{if(event.target===destination)destination.close();});
+  }
+  if (journey?.arrived_at) root.querySelector('[data-voyage-state]').textContent='Oled jõudnud mõõtmise ja reklaami saarele!';
   const nextPanel = root.querySelector('[data-voyage-next]');
   if (nextPanel) {
     nextPanel.hidden = !state.reached;
     const nextList = nextPanel.querySelector('[data-voyage-next-list]');
     nextList.replaceChildren();
-    for (const [key, label, href] of [['gtm_connected','Google Tag Manageri ühendus','connections.html'], ['conversion_tested','Konversiooniteekond on testitud','diagnostics.html'], ['campaign_enabled','Kampaania on Google Adsis aktiivne','campaigns.html']]) {
-      const li=document.createElement('li'), mark=document.createElement('span'), link=document.createElement('a');
+    for (const [key, label, href, description] of [['gtm_connected','Google Tag Manageri ühendus','connections.html','Ühenda GTM ja kontrollime selle ligipääsu. Ühendus üksi ei kinnita konversioonide toimimist.'], ['conversion_tested','Konversiooniteekond on testitud','diagnostics.html','Samm täitub, kui mõõtmise teekond on otsast lõpuni kontrollitud. Seadistuse olemasolust üksi ei piisa.'], ['campaign_enabled','Kampaania on Google Adsis aktiivne','campaigns.html','Samm täitub, kui seotud kampaania aktiivne olek on Google Adsist kontrollitud. Aktiivne olek ei tõenda veel reklaami näitamist.']]) {
+      const li=document.createElement('li'), mark=document.createElement('span'), link=document.createElement('button');
       const done=next?.[key] === true;
       mark.className=done?'voyage-mark done':'voyage-mark'; mark.textContent=done?'✓':'○';
-      mark.setAttribute('aria-label',done?'Kontrollitud':'Vajab kontrolli'); link.href=href;
-      link.textContent=label+(done?' · kontrollitud':' · vajab kontrolli'); li.append(mark,link); nextList.append(li);
+      mark.setAttribute('aria-label',done?'Kontrollitud':'Vajab kontrolli'); link.type='button';
+      link.textContent=label+(earned[key]?' · saavutus olemas':' · veel saavutamata')+(done?' · praegu kontrollitud':' · praegune seis vajab kontrolli'); li.append(mark,link); nextList.append(li);
+      link.addEventListener('click',()=>{const box=root.querySelector('[data-step-dialog]');if(!box)return;box.querySelector('[data-step-title]').textContent=label;box.querySelector('[data-step-description]').textContent=description;box.querySelector('[data-step-status]').textContent=(earned[key]?'Saavutus on salvestatud. ':'Saavutus on veel täitmata. ')+(done?'Praegune seis on kontrollitud.':'Praegune seis vajab kontrolli.');box.querySelector('[data-step-link]').href=href;if(!box.open)box.showModal();});
     }
   }
   const dialog = root.querySelector('[data-island-dialog]');
