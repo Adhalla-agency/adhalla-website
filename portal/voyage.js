@@ -11,7 +11,7 @@ export function firstIsland(profile, connections) {
   return {company, analytics, advertising, reached: company && analytics && advertising};
 }
 
-export function renderVoyage(root, state, milestone = null) {
+export function renderVoyage(root, state, milestone = null, next = null) {
   state = {...state, reached: state.reached || !!milestone};
   const items = [
     [state.company, 'Ettevõtte info on täidetud ja kinnitatud', '#business'],
@@ -36,6 +36,19 @@ export function renderVoyage(root, state, milestone = null) {
     item.append(mark, link); list.append(item);
   }
   root.querySelector('[data-voyage-ship]').classList.toggle('arrived', state.reached);
+  const nextPanel = root.querySelector('[data-voyage-next]');
+  if (nextPanel) {
+    nextPanel.hidden = !state.reached;
+    const nextList = nextPanel.querySelector('[data-voyage-next-list]');
+    nextList.replaceChildren();
+    for (const [key, label, href] of [['gtm_connected','Google Tag Manageri ühendus','connections.html'], ['conversion_tested','Konversiooniteekond on testitud','diagnostics.html'], ['campaign_enabled','Kampaania on Google Adsis aktiivne','campaigns.html']]) {
+      const li=document.createElement('li'), mark=document.createElement('span'), link=document.createElement('a');
+      const done=next?.[key] === true;
+      mark.className=done?'voyage-mark done':'voyage-mark'; mark.textContent=done?'✓':'○';
+      mark.setAttribute('aria-label',done?'Kontrollitud':'Vajab kontrolli'); link.href=href;
+      link.textContent=label+(done?' · kontrollitud':' · vajab kontrolli'); li.append(mark,link); nextList.append(li);
+    }
+  }
   const dialog = root.querySelector('[data-island-dialog]');
   if (dialog) {
     dialog.querySelector('[data-island-title]').textContent = state.reached ? 'Jõudsid esimesele saarele!' : 'Sinu esimene siht';
