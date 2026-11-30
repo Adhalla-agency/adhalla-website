@@ -18,16 +18,17 @@ onAuthStateChanged(getAuth(initializeApp(firebaseConfig)),user=>{
   if(document.hidden){celebrationTimer=setTimeout(checkIsland,60000);return;}
   try{const value=await api.read('/workspaces/'+encodeURIComponent(user.uid)+'/voyage');
    if(capture!==epoch)return;
-   if(!value.first_island){celebrationTimer=setTimeout(checkIsland,60000);return;}
-   if(value.first_island.celebrated_at)return;
+   const first=!!value.first_island&&!value.first_island.celebrated_at;
+   const second=!!value.journey?.arrived_at&&!value.journey.celebrated_at;
+   if(!first&&!second){celebrationTimer=setTimeout(checkIsland,60000);return;}
    if(document.querySelector('dialog[open]')){celebrationTimer=setTimeout(checkIsland,5000);return;}
-   const css=document.createElement('link');css.rel='stylesheet';css.href='voyage.css?v=0.2';document.head.append(css);
-   const dialog=document.createElement('dialog');celebrationDialog=dialog;dialog.className='voyage-celebration';dialog.setAttribute('aria-labelledby','firstIslandTitle');
-   dialog.innerHTML='<div class="voyage-celebration-art" aria-hidden="true">⛵ 🏝️</div><p class="voyage-celebration-kicker">ESIMENE SAAR · 10%</p><h2 id="firstIslandTitle">Jõudsid esimesele saarele!</h2><p>Ettevõtte info ja esimesed andmeühendused on valmis. Nüüd saad tutvuda Loomise taseme võimalustega.</p><div class="voyage-celebration-actions"><a href="plans.html">Vaata pakette</a><form method="dialog"><button>Jätka teekonda</button></form></div>';
+   const css=document.createElement('link');css.rel='stylesheet';css.href='voyage.css?v=0.8';document.head.append(css);
+   const dialog=document.createElement('dialog');celebrationDialog=dialog;dialog.className='voyage-celebration';dialog.setAttribute('aria-labelledby','voyageCelebrationTitle');
+   dialog.innerHTML=first?'<div class="voyage-celebration-art" aria-hidden="true">⛵ 🏝️</div><p class="voyage-celebration-kicker">ESIMENE SAAR · 10%</p><h2 id="voyageCelebrationTitle">Jõudsid esimesele saarele!</h2><p>Ettevõtte info ja esimesed andmeühendused on valmis. Nüüd saad tutvuda Loomise taseme võimalustega.</p><div class="voyage-celebration-actions"><a href="plans.html">Vaata pakette</a><form method="dialog"><button>Jätka teekonda</button></form></div>':'<div class="voyage-celebration-art" aria-hidden="true">⛵ ⛰️ ✨</div><p class="voyage-celebration-kicker">UUS SAAVUTUS</p><h2 id="voyageCelebrationTitle">Jõudsid mõõtmise ja reklaami saarele!</h2><p>Oled ühendanud GTM-i, kontrollinud konversiooniteekonda ja jõudnud aktiivse kampaaniani. Saavutus jääb alles ka siis, kui praegune seis hiljem muutub.</p><div class="voyage-celebration-actions"><a href="index.html#voyage">Vaata oma teekonda</a><form method="dialog"><button>Jätka teekonda</button></form></div>';
    document.body.append(dialog);
-   const acknowledge=async()=>{try{await api.write('/workspaces/'+encodeURIComponent(user.uid)+'/voyage',{});}catch{}};
-   dialog.querySelector('a').addEventListener('click',event=>{event.preventDefault();acknowledge().finally(()=>{if(capture===epoch)location.href='plans.html';});});
-   dialog.addEventListener('close',()=>{if(capture===epoch)acknowledge();dialog.remove();celebrationDialog=null;},{once:true});
+   const acknowledge=async()=>{try{await api.write('/workspaces/'+encodeURIComponent(user.uid)+'/voyage'+(first?'':'/second-celebration'),{});}catch{}};
+   dialog.querySelector('a').addEventListener('click',event=>{event.preventDefault();const target=event.currentTarget.href;acknowledge().finally(()=>{if(capture===epoch)location.href=target;});});
+   dialog.addEventListener('close',()=>{if(capture===epoch)acknowledge().finally(()=>{if(capture===epoch)celebrationTimer=setTimeout(checkIsland,1500);});dialog.remove();celebrationDialog=null;},{once:true});
    dialog.showModal();
   }catch{if(capture===epoch)celebrationTimer=setTimeout(checkIsland,60000);}
  }
@@ -41,4 +42,3 @@ onAuthStateChanged(getAuth(initializeApp(firebaseConfig)),user=>{
  connect();timer=setInterval(connect,60000);
  document.addEventListener('adhalla:experience',()=>{if(capture===epoch)setTimeout(connect,0);},{signal:events.signal});
 });
-

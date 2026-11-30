@@ -42,6 +42,9 @@ export function renderVoyage(root, state, milestone = null, next = null, journey
   ship.style.left = state.reached ? `${34 + count * 13}%` : '13%';
   root.querySelector('.voyage-map')?.style.setProperty('--voyage-route', state.reached ? `${38 + count * 13}%` : '13%');
   const destination = root.querySelector('[data-destination-dialog]');
+  if (destination) destination.querySelector('[data-destination-description]').textContent = journey?.arrived_at
+    ? 'Oled jõudnud mõõtmise ja reklaami saarele. Saavutus jääb alles ka siis, kui praegune ühenduse või kampaania seis muutub.'
+    : 'Jõua siia, kui GTM-i ühendus, testitud konversiooniteekond ja aktiivne Google Adsi kampaania on vähemalt korra kontrollitud. Praegust seisu näed iga sammu juures.';
   if (destination && !destination.dataset.initialized) {
     destination.dataset.initialized='true';
     root.querySelector('[data-destination-open]').addEventListener('click',()=>{if(!destination.open)destination.showModal();});
