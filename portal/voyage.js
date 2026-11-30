@@ -11,7 +11,7 @@ export function firstIsland(profile, connections) {
   return {company, analytics, advertising, reached: company && analytics && advertising};
 }
 
-export function renderVoyage(root, state, milestone = null, next = null, journey = null, evidence = null) {
+export function renderVoyage(root, state, milestone = null, next = null, journey = null, evidence = null, answers = null) {
   state = {...state, reached: state.reached || !!milestone};
   const items = [
     [state.company, 'Ettevõtte info on täidetud ja kinnitatud', '#business'],
@@ -48,6 +48,8 @@ export function renderVoyage(root, state, milestone = null, next = null, journey
     destination.addEventListener('click',event=>{if(event.target===destination)destination.close();});
   }
   if (journey?.arrived_at) root.querySelector('[data-voyage-state]').textContent='Oled jõudnud mõõtmise ja reklaami saarele!';
+  const answerPanel=root.querySelector('[data-answer-progress]');
+  if(answerPanel){answerPanel.hidden=!answers;if(answers){const count=Math.max(0,Number(answers.answer_count)||0);answerPanel.querySelector('[data-answer-count]').textContent=`${count} / 20`;answerPanel.querySelector('[data-answer-bar]').value=Math.min(count,20);answerPanel.querySelector('[data-answer-message]').textContent=count>=20?'20 vastuse siht on täidetud.':count>=10?'10 vastuse siht on täidetud; järgmine siht on 20.':'Esimene siht on 10 vastust.';}}
   const nextPanel = root.querySelector('[data-voyage-next]');
   if (nextPanel) {
     nextPanel.hidden = !state.reached;
