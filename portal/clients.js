@@ -1,4 +1,5 @@
 import {connectionSupport} from './connection-support.js?v=0.36';
+import {renderSourceRequests} from './source-review.js?v=0.1';
 import './dialogs.js?v=0.36';
 import {firebaseConfig} from './firebase-config.js';
 import {createCampaignClient} from './campaigns-client.js?v=0.36';
@@ -19,7 +20,7 @@ async function open(id){const capture=epoch,pick=++selection;busy=false;$('conte
  try{const review=await api.read('/worker/workspaces/'+encodeURIComponent(id));if(capture!==epoch||pick!==selection)return;const root=$('content'),profile=review.snapshot.business;
  root.append(node('h2',profile.name));for(const [key,title] of [['website','Veebileht'],['description','Ettevõte'],['offering','Pakkumine'],['customer','Kliendid'],['objective','Eesmärk']])root.append(node('h3',title),node('p',profile[key]||'Täpsustamata'));
  root.append(node('p','Tööruumi tunnus: '+id));const state=review.lifecycle?.status||'unreviewed';$('detailStatus').textContent=labels[state]||state;
- if(state==='promoted'){const clientId=review.lifecycle.client_id;const link=node('a','Ava selle kliendi äri ülevaade');link.href='business.html?client='+encodeURIComponent(clientId)+'&release=0.27.1';root.append(link);await sourceForm(root,clientId,capture,pick);return;}
+ if(state==='promoted'){const clientId=review.lifecycle.client_id;const link=node('a','Ava selle kliendi äri ülevaade');link.href='business.html?client='+encodeURIComponent(clientId)+'&release=0.27.1';root.append(link);await sourceForm(root,clientId,id,capture,pick);return;}
  const action=state==='discovery'?'approve':state==='approved'?'promote':'qualify';
  const explanation=node('p',action==='promote'?'See loob järgmise püsikliendi numbri ja tasuta piloodi Interpretation ligipääsu. Number jääb sellele ettevõttele. Ühendused ja reklaamide muutmine on alguses keelatud.':action==='approve'?'Kinnitan selle täpse ettevõtteprofiili valitud piloodiks. Püsikliendi numbrit veel ei looda.':'Märgin selle täpse ettevõtteprofiili üle vaadatuks. See ei loo püsikliendi numbrit.');root.append(explanation);
  const label=node('label','Kinnituseks sisesta tööruumi tunnus'),confirm=node('input');confirm.autocomplete='off';label.append(confirm);root.append(label);
@@ -28,13 +29,14 @@ async function open(id){const capture=epoch,pick=++selection;busy=false;$('conte
   try{await api.write('/worker/workspaces/'+encodeURIComponent(id)+'/'+action,{confirm_workspace_id:id,review_digest:review.review_digest});if(capture!==epoch||pick!==selection)return;await open(id);load();}
   catch(e){if(capture===epoch&&pick===selection){$('detailStatus').textContent=message(e);button.disabled=false;busy=false;}}};
  }catch(e){if(capture===epoch&&pick===selection)$('detailStatus').textContent=message(e);}}
-async function sourceForm(root,clientId,capture,pick){const data=await api.read('/worker/clients/'+clientId+'/sources');if(capture!==epoch||pick!==selection)return;
+async function sourceForm(root,clientId,workspaceId,capture,pick){const [data,requests]=await Promise.all([api.read('/worker/clients/'+clientId+'/sources'),api.read('/worker/connection-requests').catch(()=>null)]);if(capture!==epoch||pick!==selection)return;
  root.append(node('h3','Google’i allikate ühendamine'),node('p','Esmalt peab klient andma Adhallale ligipääsu Google Adsis (MCC kaudu) või GA4-s. ID sisestamine ei saada kutset ega anna õigusi. Sisesta täpne konto või atribuudi nimi; server kontrollib seda Google’ist. See samm lubab ainult lugemist.'));
  const status=node('p',data.job?.status==='queued'||data.job?.status==='running'?'Ühenduse kontroll on järjekorras või käib. Laadi nimekiri mõne minuti pärast uuesti.':data.job?.status==='failed'?'Kontroll ebaõnnestus. Kontrolli Google’i ligipääsu ja täpset konto/atribuudi nime.':data.sources_ready?'✓ Allikad on kontrollitud ja seotud selle kliendiga.':'Ühendused on veel seadistamata.');root.append(status);
  root.append(node('p','GTM-i jaoks anna Adhallale konteineri lugemisõigus. Konto ja konteineri numbrid leiad GTM-i aadressist; avalik tunnus algab GTM-. Tööruumide muutmine ja avaldamine jäävad keelatuks.'));
  const form=node('form');form.className='fields';const fields={};
  for(const [kind,title] of [['google_ads','Google Ads'],['ga4','GA4']]){fields[kind]={};for(const [key,labelText] of [['resource_id',title+' ID (ainult numbrid)'],['name',title+' täpne nimi']]){const label=node('label',labelText),input=node('input');input.maxLength=key==='name'?160:20;input.autocomplete='off';label.append(input);form.append(label);fields[kind][key]=input;}}
  fields.gtm={};for(const [key,text] of [['account_id','GTM konto number'],['container_id','GTM konteineri number'],['public_id','GTM avalik tunnus (GTM-…)']]){const label=node('label',text),input=node('input');input.maxLength=24;input.autocomplete='off';label.append(input);form.append(label);fields.gtm[key]=input;}
+ const clientRequests=node('section');if(requests)renderSourceRequests(clientRequests,requests,workspaceId,clientId,fields,status);else clientRequests.append(node('p','Kliendi allikataotlusi ei saanud laadida. Vormis saab andmed käsitsi sisestada.'));root.append(clientRequests);
  const checkLabel=node('label'),check=node('input');check.type='checkbox';check.style.width='auto';checkLabel.append(check,document.createTextNode('Olen kontrollinud kliendi '+clientId+' antud lugemisõigust ja nende allikate kuuluvust.'));form.append(checkLabel);
  const submit=node('button','Kontrolli ja seo allikad');submit.disabled=['queued','running'].includes(data.job?.status);form.append(submit);root.append(form);
  form.onsubmit=async event=>{event.preventDefault();if(busy)return;if(!check.checked){status.textContent='Kinnita täpse kliendi lugemisõigus ja allikate kuuluvus.';return;}const sources={};for(const [kind,pair] of Object.entries(fields)){const value=Object.fromEntries(Object.entries(pair).map(([key,input])=>[key,input.value.trim()]));if(Object.values(value).some(Boolean))sources[kind]=value;}
