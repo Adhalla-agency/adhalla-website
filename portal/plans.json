@@ -2,10 +2,13 @@
   "schema_version": 1,
   "plans": {
     "interpretation": {
-      "monthly_eur": 20
+      "monthly_eur": 0
     },
     "automation": {
-      "monthly_eur": 300
+      "monthly_eur": 200
+    },
+    "agency": {
+      "monthly_eur": null
     }
   }
 }

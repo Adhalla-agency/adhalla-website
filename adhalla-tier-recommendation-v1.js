@@ -19,7 +19,7 @@
     const automationReady = automation > 0 && (experiment > 0 || adaptation > 0 || innovation > 0);
 
     if(wantsHumanLayer){
-      tier = "Assisted";
+      tier = "Agency";
       reason = "Sinu valikud näitavad, et süsteemne analüüs ja automatiseerimine võivad olla kasulikud, kuid soovid rohkem inimkontakti, detailset kaasatust või otsuste kinnitamist.";
     }else if(automationReady){
       tier = "Automation";
@@ -88,9 +88,9 @@
     if(p) p.textContent = "Adhalla eesmärk ei ole ehitada külastajatest isiklikke turundusprofiile. Me ei kogu selle lehe kaudu küpsistega andmeid retargeting-panga ehitamiseks ning usume, et tulemusi on võimalik saavutada ka vähem invasiivselt. Sama põhimõtet järgime kliendi mõõtmise juures siis, kui consent mode jääb Adhalla seadistada.";
   }
 
-  /* Keep the application form aligned with the current two-level model. */
+  /* Keep the application form aligned with the current tier prices. */
   const benefits = document.querySelectorAll("#waitlist-a .lead-benefit span");
   if(benefits[0]) benefits[0].textContent = "Platvormi või konto ühendamise referentshind on 49 € / konto; testperioodil 0 €, kuni ühendamine vajab Adhalla-poolset käsitsi seadistust.";
-  if(benefits[1]) benefits[1].textContent = "Interpretation 20 € / kuu; esimesele 10 valitud testkliendile testperioodil 0 €.";
-  if(benefits[2]) benefits[2].textContent = "Kui vajad ka teostust, lisanduvad kontrollitud automatiseerimine ja inimtugi kokkulepitud ulatuses.";
+  if(benefits[1]) benefits[1].textContent = "Interpretation on tasuta; Loomine / Automation maksab 200 € kuus.";
+  if(benefits[2]) benefits[2].textContent = "Agency teenuse ulatus ja hind lepitakse eraldi kokku.";
 })();
