@@ -29,7 +29,7 @@ onAuthStateChanged(getAuth(initializeApp(firebaseConfig)),async user=>{
  if(!user){status.textContent='Logi sisse, et näha oma teekonna seisu.';return;}
  showPaidCheckout(user,capture);
  try{const offer=await api.read('/workspaces/'+encodeURIComponent(user.uid)+'/commercial');if(capture!==epoch)return;
-  status.textContent=offer.first_island_earned?'Oled jõudnud esimesele saarele! Veebiostu avamiseni jääb sinu saavutus alles.':'Täida ettevõtte info ning ühenda GA4 ja Google Ads või Meta, et jõuda esimesele saarele.';
+  status.textContent=offer.first_island_earned?'Oled jõudnud esimesele saarele! Siit saad avastada Loomise võimalusi.':'Täida ettevõtte info ning ühenda GA4 ja Google Ads või Meta, et jõuda esimesele saarele.';
  }catch{if(capture===epoch)status.textContent='Teekonna seisu ei saanud praegu kontrollida. Sinu senine ligipääs jääb alles.';}
 });
 
