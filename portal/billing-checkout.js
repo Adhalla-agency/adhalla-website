@@ -18,6 +18,13 @@ export function createPaidCheckout({user, base, fetcher=fetch, storage=sessionSt
   return {
     status(){return call('/status');},
     clear(){storage.removeItem(key);},
+    async manage(){
+      const result=await call('/manage',{});let url;
+      try{url=new URL(result.url);}catch{throw Error('Tellimuse halduse aadress puudub.');}
+      if(url.protocol!=='https:'||url.hostname!=='billing.stripe.com'||url.username||url.password||url.port)
+        throw Error('Tellimuse halduse aadress ei sobi.');
+      navigate(url.href);
+    },
     async start(){
       let id=storage.getItem(key);if(!id){id=uuid();storage.setItem(key,id);}
       const result=await call('',{request_id:id});let url;
