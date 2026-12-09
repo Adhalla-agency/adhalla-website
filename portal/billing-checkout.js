@@ -40,4 +40,17 @@ export function createPaidCheckout({user, base, fetcher=fetch, storage=sessionSt
   };
 }
 
+const offerDate = new Intl.DateTimeFormat('et-EE', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Tallinn',
+});
 
+export function loomineOfferText(state, now = Date.now()) {
+  if (state?.paid === true) return 'Loomine on aktiivne.';
+  if (state?.checkout_available !== true || state.portal_available === true) return '';
+  if (state.offer_status === 'not_available') return 'Loomine maksab 200 € kuus.';
+  if (state.offer_status !== 'available' || typeof state.offer_expires_at !== 'string') return '';
+
+  const expires = Date.parse(state.offer_expires_at);
+  if (!Number.isFinite(expires) || expires <= now) return '';
+  return `Esimene kuu 50 €. Seejärel 200 € kuus. Pakkumisaken lõpeb ${offerDate.format(expires)} Eesti aja järgi.`;
+}
