@@ -1,3 +1,4 @@
+import {loomineOfferText} from './billing-checkout.js?v=0.3';
 import {navigation} from './navigation.js?v=0.41';
 import {questionsWorkflow} from './question-dialog.js?v=0.36';
 import {createCampaignClient} from './campaigns-client.js?v=0.36';
@@ -17,12 +18,24 @@ let registered=false,registering=false,permanentId=null,questionsUI=null;const q
 let user = null, savedWorkspace = null, unsubscribe = null, epoch = 0, canSave = false, dirty = false;
 let businessConfirmation=null,confirmationBusy=false,confirmationEpoch=0;
 let detailsDirty=false,discoveryJob=null,discoveryBusy=false,discoveryEpoch=0,discoveryError='',formRevision=0;
-const voyageApi=createCampaignClient();let voyageConnections=null,voyageConnectionEpoch=0,voyageMilestone=null,voyageNext=null,voyageJourney=null,voyageEvidence=null,voyageAnswers=null;
+const voyageApi=createCampaignClient();let voyageConnections=null,voyageConnectionEpoch=0,voyageMilestone=null,voyageNext=null,voyageJourney=null,voyageEvidence=null,voyageAnswers=null,voyageMilestoneEpoch=0;
 function showVoyage(){renderVoyage($('voyage'),firstIsland(businessConfirmation,voyageConnections),voyageMilestone,voyageNext,voyageJourney,voyageEvidence,voyageAnswers);}
 async function refreshVoyageMilestone(){
- if(!user)return;const captured=epoch;
- try{const data=await voyageApi.read('/workspaces/'+encodeURIComponent(user.uid)+'/voyage');
-  if(captured!==epoch)return;voyageMilestone=data.first_island;voyageNext=data.next_steps;voyageJourney=data.journey;voyageEvidence=data.step_evidence;voyageAnswers=data.answer_progress;showVoyage();
+ if(!user)return;
+ const captured=epoch, seq=++voyageMilestoneEpoch;
+ const path='/workspaces/'+encodeURIComponent(user.uid);
+ const offer=$('voyage').querySelector('[data-island-offer]');
+ try{
+  const data=await voyageApi.read(path+'/voyage');
+  if(captured!==epoch||seq!==voyageMilestoneEpoch)return;
+  voyageMilestone=data.first_island;voyageNext=data.next_steps;voyageJourney=data.journey;voyageEvidence=data.step_evidence;voyageAnswers=data.answer_progress;showVoyage();
+  if(!offer)return;
+  offer.hidden=true;
+  if(!voyageMilestone||permanentId==='0000')return;
+  const checkout=await voyageApi.read(path+'/checkout/status').catch(()=>null);
+  if(captured!==epoch||seq!==voyageMilestoneEpoch)return;
+  offer.textContent=loomineOfferText(checkout);
+  offer.hidden=!offer.textContent;
  }catch{} // A missing or temporarily unavailable achievement must never block the workspace.
 }
 async function refreshVoyageConnections(){
@@ -155,7 +168,9 @@ onAuthStateChanged(auth, current => {
   const thisEpoch = ++epoch;
   unsubscribe?.(); unsubscribe = null;
   user = current;
-  voyageConnections=null;voyageMilestone=null;voyageNext=null;voyageJourney=null;voyageEvidence=null;voyageAnswers=null;++voyageConnectionEpoch;voyageApi.start(current);
+  voyageConnections=null;voyageMilestone=null;voyageNext=null;voyageJourney=null;voyageEvidence=null;voyageAnswers=null;++voyageConnectionEpoch;++voyageMilestoneEpoch;
+  const islandOffer=$('voyage').querySelector('[data-island-offer]');if(islandOffer){islandOffer.hidden=true;islandOffer.textContent='';}
+  voyageApi.start(current);
   clearWorkspace(); message('');
   $('authGate').hidden = !!current;
   $('appShell').hidden = !current;

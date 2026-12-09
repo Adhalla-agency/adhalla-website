@@ -1,5 +1,6 @@
 // Weekly prompts belong to the signed-in owner, independently of the open module.
 // A worker browsing another business must never receive that business's questions.
+import {loomineOfferText} from './billing-checkout.js?v=0.3';
 import {firebaseConfig} from './firebase-config.js';
 import {ensureExperience,clearExperience} from './experience.js?v=0.36';
 import {createCampaignClient} from './campaigns-client.js?v=0.36';
@@ -30,6 +31,15 @@ onAuthStateChanged(getAuth(initializeApp(firebaseConfig)),user=>{
    dialog.querySelector('a').addEventListener('click',event=>{event.preventDefault();const target=event.currentTarget.href;acknowledge().finally(()=>{if(capture===epoch)location.href=target;});});
    dialog.addEventListener('close',()=>{if(capture===epoch)acknowledge().finally(()=>{if(capture===epoch)celebrationTimer=setTimeout(checkIsland,1500);});dialog.remove();celebrationDialog=null;},{once:true});
    dialog.showModal();
+   if(first){
+    const offer=document.createElement('p');offer.hidden=true;
+    dialog.querySelector('.voyage-celebration-actions').before(offer);
+    api.read('/workspaces/'+encodeURIComponent(user.uid)+'/checkout/status').then(state=>{
+     if(capture!==epoch||celebrationDialog!==dialog||!dialog.open)return;
+     offer.textContent=loomineOfferText(state);
+     offer.hidden=!offer.textContent;
+    }).catch(()=>{});
+   }
   }catch{if(capture===epoch)celebrationTimer=setTimeout(checkIsland,60000);}
  }
  celebrationTimer=setTimeout(checkIsland,1500);

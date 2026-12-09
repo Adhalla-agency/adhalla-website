@@ -1,7 +1,7 @@
 import {navigation} from './navigation.js?v=0.41';
 import {createCampaignClient} from './campaigns-client.js?v=0.36';
 import {firebaseConfig} from './firebase-config.js';
-import {createPaidCheckout} from './billing-checkout.js?v=0.2';
+import {createPaidCheckout,loomineOfferText} from './billing-checkout.js?v=0.3';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js';
 const query=new URLSearchParams(location.search);navigation(document.getElementById('navigation'),{current:'plans',clientId:query.get('client'),worker:query.get('view')==='worker'});
@@ -44,10 +44,12 @@ async function showPaidCheckout(user,capture){
    manage.hidden=state.portal_available!==true;
    if(state.paid===true){button.disabled=true;button.textContent='Loomine on aktiivne';message.textContent='Tellimus on kinnitatud ja Loomine aktiivne.';recover.hidden=true;checkout.clear();if(returned)history.replaceState(null,'',location.pathname);returned=false;clearInterval(billingTimer);return;}
    if(returned){button.disabled=true;recover.hidden=false;message.textContent=Date.now()-started<60000?'Ootan makse kinnitust. Pakett aktiveerub pärast kinnituse kontrolli.':'Makse kinnitamine võtab tavapärasest kauem. Kontrolli eelmist ostu või tule hiljem tagasi.';return;}
-   button.disabled=busy||state.checkout_available!==true||state.portal_available===true;
-   button.textContent=state.checkout_available===true?'Liitu Loomise paketiga':'Veebiost pole praegu avatud';
-   message.textContent=state.portal_available===true?'Tellimuse seis vajab kontrollimist. Ava tellimuse haldus, et makseviisi kontrollida.':state.checkout_available!==true?'Veebiost pole praegu avatud.':state.offer_status==='available'?'Esimese kuu hinnast 75% soodustust. Seejärel 200 € kuus. Lõplik hind ja maksud kuvatakse enne kinnitamist.':'Loomine 200 € kuus. Lõplik hind ja maksud kuvatakse enne kinnitamist.';
-   if(state.checkout_available===true&&state.offer_status==='available'&&state.offer_expires_at){const expires=new Date(state.offer_expires_at);if(!Number.isNaN(expires.getTime()))message.textContent+=' Pakkumine kehtib kuni '+expires.toLocaleString('et-EE')+'.';}
+   const offer = loomineOfferText(state);
+   button.disabled=busy||!offer||state.portal_available===true;
+   button.textContent=offer?'Liitu Loomise paketiga':'Veebiost pole praegu avatud';
+   message.textContent=state.portal_available===true
+    ? 'Tellimuse seis vajab kontrollimist. Ava tellimuse haldus, et makseviisi kontrollida.'
+    : offer || 'Veebiost pole praegu avatud.';
   }catch{if(capture===epoch){button.disabled=true;message.textContent=returned?'Makse kinnitust ei saa praegu kontrollida. Pakett aktiveerub pärast kinnituse kontrolli.':'Veebiost pole praegu avatud.';}}
  }
  button.onclick=async()=>{if(busy)return;busy=true;button.disabled=true;message.textContent='Avan turvalist makselehte…';
