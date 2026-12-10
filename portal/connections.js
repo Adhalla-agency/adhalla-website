@@ -1,11 +1,14 @@
 import {firebaseConfig} from './firebase-config.js';
-import {createCampaignClient} from './campaigns-client.js?v=0.36';
+import {createCampaignClient} from './campaigns-client.js?v=0.37';
 import {navigation} from './navigation.js?v=0.41';
+import {createGoogleConnect} from './google-connect.js?v=0.2';
 import {renderOnboarding} from './connection-onboarding.js?v=0.1';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js';
 const api=createCampaignClient(),$=id=>document.getElementById(id),node=(tag,text='')=>{const n=document.createElement(tag);n.textContent=text;return n;};
 const staffClient=new URLSearchParams(location.search).get('view')==='worker'?new URLSearchParams(location.search).get('client'):null;let epoch=0,user=null,busy=false;const drafts=new Map();
+const googleConnect=createGoogleConnect($('googleConnect'),api);
+$('googleConnect').addEventListener('google-linked',()=>void load());
 const names={ga4:'Google Analytics 4',gtm:'Google Tag Manager',google_ads:'Google Ads'};
 const states={connected:'✓ Ühendatud',connected_stale:'✓ Ühendatud · varasem kontroll',not_connected:'○ Ühendamata',setup_incomplete:'◷ Seadistamine pooleli',needs_attention:'! Vajab tähelepanu'};
 const requests={submitted:'Saadetud Adhallale',reviewing:'Adhalla vaatab üle',waiting_client:'Ootab sinu vastust',resolved:'Abipalve lahendatud'};
@@ -14,7 +17,7 @@ const instructions={
  ga4:['Ava Google Analytics → Admin → Property access management. Lisa admin@adhalla.ee atribuudi Viewer ehk vaatleja rolliga. Nii saab Adhalla aruandeid ja mõõtmise seadistust lugeda; muutmisõigust pole Hindamiseks vaja.','https://support.google.com/analytics/answer/9305788'],
  gtm:['Ava Tag Manager → Admin → User Management. Lisa admin@adhalla.ee ning anna just sellele konteinerile Read ehk lugemisõigus. See lubab kontrollida märgendeid, päästikuid ja muutujaid. Edit, Approve ega Publish õigust Hindamiseks vaja ei ole. Konto ja konteineri numbrid leiad GTM-i veebiaadressist.','https://support.google.com/tagmanager/answer/6107011?hl=en'],
  google_ads:['Sisesta konto kliendi-ID ja nimi. Adhalla töötaja aitab konto siduda Adhalla haldurikontoga; Google Adsis peab konto administraator sidumistaotluse eraldi vastu võtma. Kui admin@adhalla.ee on juba konto lugeja, märgi see abipalves. Haldurikonto ligipääs võib Google’is olla laiem kui lugemine; Hindamise kasutamine ei anna Adhallale reklaamide muutmise luba.','https://support.google.com/google-ads/answer/7459601?hl=en']};
-async function load(){if(!user||busy)return;const capture=epoch;$('connectionMessage').textContent='Laadin ühenduste seisu…';try{const data=await api.read(staffClient?'/worker/clients/'+staffClient+'/connections':'/workspaces/'+encodeURIComponent(user.uid)+'/connections');if(capture!==epoch)return;render(data);$('setupJourney').hidden=!!staffClient;if(!staffClient)renderOnboarding($('setupJourney'),data);$('connectionMessage').textContent=data.client_id?'Ettevõtte kliendinumber: '+data.client_id+'.':'Tööruumi ülevaatus on pooleli. Ühenduste tunnused ja abipalved saad juba esitada.';}catch(e){if(capture===epoch)$('connectionMessage').textContent='Ühenduste seisu ei saanud laadida. Olemasolevaid ühendusi ei muudetud. Proovi uuesti.';}}
+async function load(){if(!user||busy)return;const capture=epoch;$('connectionMessage').textContent='Laadin ühenduste seisu…';try{const data=await api.read(staffClient?'/worker/clients/'+staffClient+'/connections':'/workspaces/'+encodeURIComponent(user.uid)+'/connections');if(capture!==epoch)return;render(data);$('setupJourney').hidden=!!staffClient;if(!staffClient){renderOnboarding($('setupJourney'),data);if(data.client_id&&data.client_id!=='0000')void googleConnect.load(user.uid);}$('connectionMessage').textContent=data.client_id?'Ettevõtte kliendinumber: '+data.client_id+'.':'Tööruumi ülevaatus on pooleli. Ühenduste tunnused ja abipalved saad juba esitada.';}catch(e){if(capture===epoch)$('connectionMessage').textContent='Ühenduste seisu ei saanud laadida. Olemasolevaid ühendusi ei muudetud. Proovi uuesti.';}}
 function render(data){$('sourceCards').replaceChildren();for(const row of data.sources){
  const card=node('section');card.className='card source-card';const heading=node('div');heading.className='connection-heading';const badge=node('span',states[row.status]);badge.className='connection-status '+row.status;heading.append(node('h2',names[row.source]),badge);card.append(heading);
  card.append(node('p',row.checked_at?'Viimane andmete lugemine: '+new Date(row.checked_at).toLocaleString('et-EE')+'.':'Google’i värsket lugemist pole veel kinnitatud.'));
@@ -35,4 +38,5 @@ function render(data){$('sourceCards').replaceChildren();for(const row of data.s
  form.onsubmit=e=>{e.preventDefault();submit('binding',Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()])),'');};helpForm.onsubmit=e=>{e.preventDefault();submit('help',{},note.value.trim());};$('sourceCards').append(card);
 }}
 $('refreshConnections').onclick=load;
-onAuthStateChanged(getAuth(initializeApp(firebaseConfig)),next=>{epoch++;user=next;busy=false;drafts.clear();api.start(next);$('sourceCards').replaceChildren();$('setupJourney').replaceChildren();$('setupJourney').hidden=true;navigation($('navigation'),{current:'connections',clientId:staffClient,worker:next?.email==='admin@adhalla.ee'});if(next)load();else $('connectionMessage').textContent='Ühenduste nägemiseks logi portaali Google kontoga sisse.';});
+onAuthStateChanged(getAuth(initializeApp(firebaseConfig)),next=>{epoch++;user=next;busy=false;drafts.clear();googleConnect.reset();api.start(next);$('sourceCards').replaceChildren();$('setupJourney').replaceChildren();$('setupJourney').hidden=true;navigation($('navigation'),{current:'connections',clientId:staffClient,worker:next?.email==='admin@adhalla.ee'});if(next)load();else $('connectionMessage').textContent='Ühenduste nägemiseks logi portaali Google kontoga sisse.';});
+window.addEventListener('pageshow',event=>{if(event.persisted){googleConnect.reset();void load();}});
