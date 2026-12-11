@@ -135,7 +135,11 @@ export function createGoogleConnect(panel, api, navigate = url => location.assig
       message.textContent = 'Google’i nõusolek on pooleli. Selle lehe kaudu saad vajadusel alustada uut katset.';
     }
     if (!verified.length && state.status === 'idle') {
-      panel.append(node('p', 'Vali andmeallikad ja anna Google’is ligipääs. Seejärel vali oma konto või atribuut.'));
+      panel.append(node('p', 'Vali andmeallikad ja anna Google’is nõusolek. Adhalla loeb valitud allikast aruannete ja diagnostika jaoks andmeid, ka siis, kui sa pole sisse logitud.'));
+      panel.append(node('p', 'Adhalla töötaja näeb sinu portaaliraportit siis, kui jagad selle eraldi abipalves.'));
+      const privacy = node('a', 'Kuidas Adhalla Google’i andmeid kasutab');
+      privacy.href = '../privacy.html#google-data';
+      panel.append(privacy);
     }
     const checks = new Map();
     const {formElement, button} = form(() => {
