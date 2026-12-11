@@ -38,7 +38,7 @@ export function diagnosticsView({api,base,root=document}){
   else if(!busy)message('Salvestatud seisu laadimine lõpetatud. Uueks allikakontrolliks vali „Kontrolli uuesti”.');
   const openIds=new Set([...$('diagnosticFindings').querySelectorAll('article')].filter(x=>x.querySelector('details')?.open).map(x=>x.dataset.id));
   $('diagnosticFindings').replaceChildren();let count=0;
-  for(const row of value.findings){if(filter==='open'&&['verified_resolved','not_applicable','snoozed'].includes(row.status))continue;count++;
+  for(const row of value.findings){const openSupport=row.support&&!['completed','declined'].includes(row.support.status);if(filter==='open'&&!openSupport&&['verified_resolved','not_applicable','snoozed'].includes(row.status))continue;count++;
    const card=n('article');card.className='card diagnostic-finding';card.dataset.id=row.id;card.dataset.check=row.check;card.dataset.priority=row.priority;
    card.setAttribute('aria-busy',String(pending(value.job)&&value.job.finding_id===row.id));
    const badges=n('div');badges.className='diagnostic-badges';const priority=n('span',priorities[row.priority]);priority.className='diagnostic-priority';badges.append(priority,n('span',certainty[row.certainty]),n('span',states[row.status]));
