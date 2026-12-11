@@ -1,4 +1,5 @@
 import './dialogs.js?v=0.36';
+import {staffSharing} from './support-sharing.js?v=0.1';
 const n=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 const labels={diagnostics_support:"Diagnostika abipalve",campaign_content_confirmation:'Kliendi sisukinnitus',campaign_review:'Kampaania ülevaatus',campaign_consultation:'Kampaania konsultatsioon',measurement_setup:'Mõõtmise seadistamise abi'};
 const states={content_confirmed:'Sisu kliendi poolt kinnitatud',unassigned:'Ootab Adhallat',in_progress:'Töös',awaiting_client:'Vali konsultatsiooni aeg',scheduled:'Konsultatsiooni aeg valitud',completed:'Lõpetatud',declined:'Tagasi lükatud'};
@@ -25,18 +26,22 @@ export async function workerReviews(root,api,openCampaign,queue=null){
  const records=await api.read('/worker/service-requests');if(!queue)root.replaceChildren(n('h3','Ülevaatused ja abipalved'));
  for(const row of records.filter(Boolean)){
   const card=n('button',(labels[row.kind]||'Abipalve')+' · klient '+row.client_id+(row.campaign_id?' · '+row.campaign_id:'')+' · '+(states[row.status]||row.status));card.type='button';card.className='ticket-card';if(queue)queue.add(row,card);else root.append(card);
-  card.onclick=async()=>{const record=await api.read('/worker/service-requests/'+row.request_id),dialog=n('dialog'),close=n('button','Sulge');close.type='button';close.onclick=()=>{dialog.close();dialog.remove();};dialog.className='product-modal';dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.append(n('h2',labels[record.kind]||'Abipalve'),n('p','Klient '+record.client_id+(record.campaign_id?' · '+record.campaign_id:'')),n('p',states[record.status]||record.status),close);document.body.append(dialog);dialog.showModal();
+  card.onclick=async()=>{const record=await api.read('/worker/service-requests/'+row.request_id),dialog=n('dialog'),close=n('button','Sulge');close.type='button';close.onclick=()=>{dialog.close();dialog.remove();};dialog.className='product-modal';dialog.dataset.staffTicket='true';dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.append(n('h2',labels[record.kind]||'Abipalve'),n('p','Klient '+record.client_id+(record.campaign_id?' · '+record.campaign_id:'')),n('p',states[record.status]||record.status),close);document.body.append(dialog);dialog.showModal();
    if(['campaign_help','diagnostics_support'].includes(record.kind)){
     if(record.kind==='diagnostics_support'){
-     dialog.append(n('h3',record.title),n('p',record.snapshot.text),n('h3','Kliendi küsimus'),n('p',record.question),n('p','Abipalve ei anna muutmisõigust. Taastamise või uue mõõtmislahenduse töömaht ja hind vajavad eraldi kliendi kinnitust.'));
+     dialog.append(n('h3','Kliendi küsimus'),n('p',record.question));
+     if(record.snapshot)dialog.append(n('h3',record.title),n('p',record.snapshot.text));
+     staffSharing(dialog,api,record);
      if(record.investigation)dialog.append(n('h3','Viimase uurimise tulemus'),n('p',record.investigation.summary),n('p',record.investigation.next_step));
-    }else dialog.append(n('h3','Kliendi küsimus'),n('p',record.snapshot.question),n('h3','AI vastus'),n('p',record.snapshot.answer||'Vastus puudub'));
+    }else{dialog.append(n('h3','Kliendi küsimus'),n('p',record.question||record.snapshot?.question));if(record.snapshot?.answer)dialog.append(n('h3','AI vastus'),n('p',record.snapshot.answer));}
     const done=n('button','Võtan abipalve tööks');done.onclick=async()=>{done.disabled=true;try{await api.write('/worker/service-requests/'+record.request_id,{base_version:record.version,action:'claim',slots:[]});dialog.close();await (queue?queue.reload():workerReviews(root,api,openCampaign));}catch(e){dialog.append(n('p',e.message));done.disabled=false;}};dialog.append(done);if(record.worker_answer)dialog.append(n('h3','Adhalla vastus'),n('p',record.worker_answer));
     if(!['completed','declined'].includes(record.status)){const label=n('label','Vastus kliendile'),answer=n('textarea');answer.maxLength=2000;label.append(answer);const reply=n('button','Saada vastus ja lõpeta töö');reply.type='button';reply.onclick=async()=>{if(!answer.value.trim())return;reply.disabled=true;try{await api.write('/worker/service-requests/'+record.request_id,{base_version:record.version,action:'reply',slots:[],answer:answer.value.trim()});dialog.close();await (queue?queue.reload():workerReviews(root,api,openCampaign));}catch(e){dialog.append(n('p',e.message));reply.disabled=false;}};dialog.append(label,reply);}else done.hidden=true;return;}
+   if(record.snapshot?.proposal){
    const proposal=record.snapshot.proposal;dialog.append(n('h3',proposal.campaign_name),n('p',proposal.rationale));for(const group of proposal.ad_groups)dialog.append(n('h4',group.name),n('p',group.headlines.join(' · ')),n('p',group.descriptions.join(' · ')));
    dialog.append(n('p','Sisu versioon '+record.proposal_version.slice(0,8)+'. See abipalve ei anna Google’i muutmisõigust.'));
    if(record.snapshot.measurement)dialog.append(n('p','Mõõtmise kontroll: '+record.snapshot.measurement.status+'. Päris teekonna läbimine '+(record.snapshot.measurement.end_to_end_verified?'kinnitatud':'kontrollimata')+'.'));
    const open=n('button','Ava täpse kampaania loomise ülevaatus');open.type='button';open.onclick=async()=>{dialog.close();dialog.remove();await openCampaign(record.campaign_request_id);};dialog.append(open);
+   }else dialog.append(n('p','Kliendi andmed on privaatsed. Tööks vajalikku selgitust saad küsida kasutajatoe kaudu.'));
    const message=n('p');message.setAttribute('role','status');dialog.append(message);let pending=false;
    async function send(action,slots=[]){if(pending)return;pending=true;message.textContent='Salvestan…';try{await api.write('/worker/service-requests/'+record.request_id,{base_version:record.version,action,slots});dialog.close();dialog.remove();await (queue?queue.reload():workerReviews(root,api,openCampaign));}catch(e){message.textContent=e.message;pending=false;}}
    if(!['completed','declined'].includes(record.status)){
