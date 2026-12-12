@@ -9,9 +9,10 @@ export function navigation(root,options={}){
   const query=selected.size?'?'+selected:'';
   const profile=admin?'staff-profile.html':'index.html';
   const ads=admin&&data.staffTools==='full'?'campaigns.html':data.clientExperience==='agency'?'agency.html':'campaigns.html';
+  const clientPrivate=admin&&/^[0-9]{4}$/.test(id||'')&&id!=='0000';
   const items=[['profile','Ettevõtte info',profile],['business','Äri ülevaade','business.html'],['diagnostics','Diagnostika','diagnostics.html'],['ads','Google Ads',ads],['data','Andmed ja raportid','data.html'],['connections','Ühendused','connections.html']];
   const nav=document.createElement('nav');nav.className='module-nav';nav.setAttribute('aria-label','Portaali moodulid');
-  for(const[key,label,path]of items){const a=document.createElement('a');a.textContent=label;a.href=path+query;if(current===key)a.setAttribute('aria-current','page');
+  for(const[key,label,path]of items){if(clientPrivate&&key!=='connections')continue;const a=document.createElement('a');a.textContent=label;a.href=path+query;if(current===key)a.setAttribute('aria-current','page');
    if(key==='ads'&&!confirmed&&!admin){a.setAttribute('aria-disabled','true');a.onclick=e=>{e.preventDefault();a.title='Esmalt kinnita ettevõtte info.';};}nav.append(a);}
   for(const label of ['Meta','TikTok','LinkedIn']){const a=document.createElement('span');a.className='future';a.textContent=label+' · tulekul';nav.append(a);}
   if(admin)for(const[key,label,path]of [['work','Töökeskus','work-center.html'],['support','Kasutajatugi','work-center.html'],['clients','Kliendid','clients.html']]){

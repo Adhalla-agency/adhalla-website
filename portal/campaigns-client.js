@@ -25,7 +25,7 @@ export function createCampaignClient(fetcher=fetch) {
     const request_id=retries.get(key)||crypto.randomUUID();retries.set(key,request_id);
     const result=await call(path,{...body,request_id});retries.delete(key);return result;
   }
-  return {start,read:(path)=>call(path),write};
+  return {start,read:(path)=>call(path),write,command:call};
 }
 
 export const fields=[

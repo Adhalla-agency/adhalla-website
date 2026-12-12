@@ -1,4 +1,5 @@
 import './dialogs.js?v=0.36';
+import {ownerSharing} from './support-sharing.js?v=0.1';
 const n=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
 const stamps=v=>v?new Date(v).toLocaleString('et-EE'):'Pole veel kontrollitud';
 const certainty={observed:'Andmetega kinnitatud',possible:'Võimalik probleem',unknown:'Vajab tõendeid'};
@@ -27,16 +28,17 @@ export function diagnosticsView({api,base,root=document}){
   if(row.last_investigation)el.append(n('h4','Viimane uurimine · '+stamps(row.last_investigation.at)),n('p',row.last_investigation.summary),n('p',row.last_investigation.next_step));
   if(row.history?.length){const history=n('details');history.append(n('summary','Varasemad sammud'));for(const event of row.history)history.append(n('p',stamps(event.at)+' · '+(states[event.status]||'Uurimine lõpetatud')));el.append(history);}return el;}
  function support(row){const dialog=n('dialog');dialog.className='diagnostic-modal';const title=n('h2','Küsi Adhalla abi'),label=n('label','Kirjelda olukorda'),input=n('textarea');input.rows=5;input.maxLength=2000;label.append(input);
+  const privacy=n('p',base.startsWith('/workspaces/')?'Kasutajatugi saab sinu sõnumi. Aruande või leiu saad soovi korral hiljem eraldi jagada.':'');
   const note=n('p','Kui konteiner võib olla kadunud, kontrollime esmalt taastamise võimalust. Uue konteineri ja mõõtmise ülesehitus vajab eraldi töömahtu, hinnapakkumist ning sinu kinnitust. Abipalve saatmine ei telli tasulist tööd.');
-  const submit=n('button','Saada kasutajatoele'),close=n('button','Sulge');close.onclick=()=>dialog.close();submit.onclick=async()=>{submit.disabled=true;const ok=await send('support',row,input.value);if(ok)dialog.close();else submit.disabled=false;};
-  dialog.append(title,label,note,submit,close);dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();}
+  const submit=n('button','Saada kasutajatoele'),close=n('button','Sulge');close.onclick=()=>dialog.close();submit.onclick=async()=>{if(base.startsWith('/workspaces/')&&!input.value.trim()){input.setCustomValidity('Kirjelda, millega abi vajad.');input.reportValidity();return;}submit.disabled=true;const ok=await send('support',row,input.value.trim());if(ok)dialog.close();else submit.disabled=false;};
+  input.oninput=()=>input.setCustomValidity('');dialog.append(title,label);if(privacy.textContent)dialog.append(privacy);dialog.append(note,submit,close);dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();}
  function render(){if(!value)return;controls();$('diagnosticCoverage').textContent=value.coverage;
   if(pending(value.job))message(value.job.status==='limited'?'Taotlus on alles ja ootab teenuse kasutuslimiidi vabanemist.':value.job.status==='waiting_provider'?'AI teenus on hõivatud; sama küsimust proovitakse uuesti.':value.job.kind==='chat'?'Adhalla koostab vastust…':'Kontrollin seotud allikate värsket seisu…');
   else if(value.job?.status==='failed')message('Viimane toiming ei õnnestunud. Varasemad tulemused on alles; võid uuesti proovida.');
   else if(!busy)message('Salvestatud seisu laadimine lõpetatud. Uueks allikakontrolliks vali „Kontrolli uuesti”.');
   const openIds=new Set([...$('diagnosticFindings').querySelectorAll('article')].filter(x=>x.querySelector('details')?.open).map(x=>x.dataset.id));
   $('diagnosticFindings').replaceChildren();let count=0;
-  for(const row of value.findings){if(filter==='open'&&['verified_resolved','not_applicable','snoozed'].includes(row.status))continue;count++;
+  for(const row of value.findings){const openSupport=row.support&&!['completed','declined'].includes(row.support.status);if(filter==='open'&&!openSupport&&['verified_resolved','not_applicable','snoozed'].includes(row.status))continue;count++;
    const card=n('article');card.className='card diagnostic-finding';card.dataset.id=row.id;card.dataset.check=row.check;card.dataset.priority=row.priority;
    card.setAttribute('aria-busy',String(pending(value.job)&&value.job.finding_id===row.id));
    const badges=n('div');badges.className='diagnostic-badges';const priority=n('span',priorities[row.priority]);priority.className='diagnostic-priority';badges.append(priority,n('span',certainty[row.certainty]),n('span',states[row.status]));
@@ -46,7 +48,7 @@ export function diagnosticsView({api,base,root=document}){
    if(row.check!=='pass'){add(row.status==='reported_fixed'?'Ava uuesti':'Märgi enda poolt tehtuks',row.status==='reported_fixed'?'open':'reported_fixed');add('Ei kohaldu','not_applicable');add('Meenuta hiljem','snoozed');}
    if(['not_applicable','snoozed'].includes(row.status))add('Ava uuesti','open');
    const help=n('button','Küsi Adhalla abi');help.type='button';help.disabled=busy;help.onclick=()=>support(row);actions.append(help);card.append(actions);
-   if(row.support){card.append(n('p','Abipalve: '+(row.support.status==='completed'?'vastatud':'Adhalla tööjärjekorras')));if(row.support.worker_answer)card.append(n('p',row.support.worker_answer));}
+   if(row.support){card.append(n('p','Abipalve: '+(row.support.status==='completed'?'vastatud':'Adhalla tööjärjekorras')));if(row.support.worker_answer)card.append(n('p',row.support.worker_answer));ownerSharing(card,{api,base,ticket:row.support,refresh:load});}
    $('diagnosticFindings').append(card);
   }
   if(!count)$('diagnosticFindings').append(n('p','Avatud tähelepanekuid pole. Kontrollitud ja peidetud leiud leiad „Kõik ja ajalugu” alt.'));

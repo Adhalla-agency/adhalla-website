@@ -1,8 +1,8 @@
 import {firebaseConfig} from './firebase-config.js';
 import {createCampaignClient} from './campaigns-client.js?v=0.40';
-import {navigation} from './navigation.js?v=0.41';
+import {navigation} from './navigation.js?v=0.42';
 import {ensureExperience} from './experience.js?v=0.36';
-import {diagnosticsView} from './diagnostics-view.js?v=0.41';
+import {diagnosticsView} from './diagnostics-view.js?v=0.42';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js';
 const api=createCampaignClient();let workflow=null,epoch=0;
