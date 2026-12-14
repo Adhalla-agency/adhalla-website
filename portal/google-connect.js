@@ -2,6 +2,11 @@ const sourceNames = {
   ga4: 'Google Analytics 4',
   google_ads: 'Google Ads',
 };
+const actionMessages = {
+  start: 'Avan Google’i nõusoleku lehe…',
+  select: 'Kontrollin lugemisõigust…',
+  disconnect: 'Lõpetan Adhalla lugemisõiguse…',
+};
 
 function node(tag, label) {
   const element = document.createElement(tag);
@@ -50,7 +55,7 @@ export function createGoogleConnect(panel, api, navigate = url => location.assig
     const controls = Array.from(formElement.querySelectorAll('button, input, select'));
     for (const control of controls) control.disabled = true;
     const message = panel.querySelector('[role="status"]');
-    message.textContent = action === 'start' ? 'Avan Google’i nõusoleku lehe…' : 'Kontrollin lugemisõigust…';
+    message.textContent = actionMessages[action];
     let leaving = false;
     try {
       const result = await api.command(route + '/' + action, body);
@@ -58,14 +63,31 @@ export function createGoogleConnect(panel, api, navigate = url => location.assig
       if (action === 'start') {
         navigate(authorizationUrl(result.url));
         leaving = true;
+      } else if (action === 'disconnect') {
+        const {source} = body;
+        delete state.verified[source];
+        delete state.disconnectable[source];
+        state.expired_sources = (state.expired_sources || []).filter(kind => kind !== source);
+        state.disconnected_sources = [...new Set([...(state.disconnected_sources || []), source])];
+        state.accounts = {};
+        state.status = Object.keys(state.disconnectable).length ? 'verified' : 'idle';
+        render();
+        panel.dispatchEvent(new Event('google-linked'));
       } else {
-        state = {...result, accounts: {}};
+        const selected = Object.keys(body.accounts);
+        const disconnectable = {...state.disconnectable,
+          ...Object.fromEntries(selected.map(kind => [kind, body.selection_id]))};
+        state = {...result, accounts: {}, disconnectable,
+          expired_sources: (state.expired_sources || []).filter(kind => !selected.includes(kind)),
+          disconnected_sources: (state.disconnected_sources || []).filter(kind => !selected.includes(kind))};
         render();
         panel.dispatchEvent(new Event('google-linked'));
       }
     } catch (error) {
       if (capture !== generation) return;
-      message.textContent = error.status === 403
+      message.textContent = action === 'disconnect'
+        ? 'Ligipääsu lõpetamine ei õnnestunud. Uuenda ühenduste seisu ja proovi uuesti.'
+        : error.status === 403
         ? 'Seda kontot ei saa selle tööruumiga siduda. Kontrolli valikut või kasuta allolevat abivõimalust.'
         : 'Google’i ligipääsu kontroll ei õnnestunud. Proovi uuesti või ava uus ühendamiskatse.';
     } finally {
@@ -95,6 +117,27 @@ export function createGoogleConnect(panel, api, navigate = url => location.assig
     if (state.expired_sources?.length) {
       panel.append(node('p', 'Uuenda Google’i nõusolekut: '
         + state.expired_sources.map(kind => sourceNames[kind]).filter(Boolean).join(', ') + '.'));
+    }
+    const disconnected = (state.disconnected_sources || []).map(kind => sourceNames[kind]).filter(Boolean);
+    if (disconnected.length) {
+      panel.append(node('p', 'Adhalla ligipääs lõpetatud: ' + disconnected.join(', ') + '.'));
+    }
+    for (const [source, label] of Object.entries(sourceNames)) {
+      const attemptId = state.disconnectable?.[source];
+      if (!attemptId) continue;
+      const details = node('details');
+      const {formElement, button} = form(() => ({source, attempt_id: attemptId}),
+        (values, element) => submit('disconnect', values, element), 'Kinnita ligipääsu lõpetamine');
+      const google = node('a', 'Halda Google’is antud õigusi');
+      google.href = 'https://myaccount.google.com/connections';
+      google.target = '_blank';
+      google.rel = 'noopener noreferrer';
+      const googleSettings = node('p');
+      googleSettings.append(google);
+      formElement.append(node('p', 'Adhalla lõpetab selle allika lugemise. Uuesti saab ühendada Google’is nõusolekut andes.'),
+        button, googleSettings);
+      details.append(node('summary', 'Lõpeta Adhalla ligipääs · ' + label), formElement);
+      panel.append(details);
     }
 
     const choices = Object.keys(sourceNames).filter(kind => state.accounts?.[kind]?.length);
