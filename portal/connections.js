@@ -1,7 +1,7 @@
 import {firebaseConfig} from './firebase-config.js';
 import {createCampaignClient} from './campaigns-client.js?v=0.37';
 import {navigation} from './navigation.js?v=0.41';
-import {createGoogleConnect} from './google-connect.js?v=0.3';
+import {createGoogleConnect} from './google-connect.js?v=0.4';
 import {renderOnboarding} from './connection-onboarding.js?v=0.1';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js';
@@ -20,7 +20,8 @@ const instructions={
 async function load(){if(!user||busy)return;const capture=epoch;$('connectionMessage').textContent='Laadin ühenduste seisu…';try{const data=await api.read(staffClient?'/worker/clients/'+staffClient+'/connections':'/workspaces/'+encodeURIComponent(user.uid)+'/connections');if(capture!==epoch)return;render(data);$('setupJourney').hidden=!!staffClient;if(!staffClient){renderOnboarding($('setupJourney'),data);if(data.client_id&&data.client_id!=='0000')void googleConnect.load(user.uid);}$('connectionMessage').textContent=data.client_id?'Ettevõtte kliendinumber: '+data.client_id+'.':'Tööruumi ülevaatus on pooleli. Ühenduste tunnused ja abipalved saad juba esitada.';}catch(e){if(capture===epoch)$('connectionMessage').textContent='Ühenduste seisu ei saanud laadida. Olemasolevaid ühendusi ei muudetud. Proovi uuesti.';}}
 function render(data){$('sourceCards').replaceChildren();for(const row of data.sources){
  const card=node('section');card.className='card source-card';const heading=node('div');heading.className='connection-heading';const badge=node('span',states[row.status]);badge.className='connection-status '+row.status;heading.append(node('h2',names[row.source]),badge);card.append(heading);
- card.append(node('p',row.checked_at?'Viimane andmete lugemine: '+new Date(row.checked_at).toLocaleString('et-EE')+'.':'Google’i värsket lugemist pole veel kinnitatud.'));
+ const lastRead=row.checked_at?'Viimane andmete lugemine: '+new Date(row.checked_at).toLocaleString('et-EE')+'.':'Google’i värsket lugemist pole veel kinnitatud.';
+ card.append(node('p',row.observed_status==='disconnected'?'Adhalla ligipääs sellele allikale on lõpetatud.':lastRead));
  if(row.status==='connected_stale')card.append(node('p',row.last_success_at?'Viimane edukas kontroll: '+new Date(row.last_success_at).toLocaleString('et-EE')+'. Värske kontroll ei kinnitanud ühendust; Adhalla proovib uuesti automaatselt.':'Viimane edukas lugemine on varasemast. Adhalla kontrollib ühendust automaatselt uuesti.'));
  if(row.status==='needs_attention')card.append(node('p','Viimane andmete lugemine ei õnnestunud. See ei tähenda automaatselt, et ühendus on eemaldatud. Adhalla saab lugemisõigust kontrollida.'));
  const facts=node('p');facts.className='connection-facts';facts.textContent=fields[row.source].map(([key,label])=>row.resources[key]?label+': '+row.resources[key]:'').filter(Boolean).join(' · ');card.append(facts);
