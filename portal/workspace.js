@@ -17,6 +17,7 @@ const fields = ['name','website','description','offering','customer','objective'
 let registered=false,registering=false,permanentId=null,questionsUI=null;const questionApi=createCampaignClient();const questionRoot=document.createElement('div');questionRoot.className='head-actions';document.querySelector('.workspace-head').append(questionRoot);
 let user = null, savedWorkspace = null, unsubscribe = null, epoch = 0, canSave = false, dirty = false;
 let businessConfirmation=null,confirmationBusy=false,confirmationEpoch=0;
+let savingWorkspace=false, displayedDetailsVersion=null;
 let detailsDirty=false,discoveryJob=null,discoveryBusy=false,discoveryEpoch=0,discoveryError='',formRevision=0;
 const voyageApi=createCampaignClient();let voyageConnections=null,voyageConnectionEpoch=0,voyageMilestone=null,voyageNext=null,voyageJourney=null,voyageEvidence=null,voyageAnswers=null,voyageMilestoneEpoch=0;
 function showVoyage(){renderVoyage($('voyage'),firstIsland(businessConfirmation,voyageConnections),voyageMilestone,voyageNext,voyageJourney,voyageEvidence,voyageAnswers);}
@@ -54,7 +55,8 @@ function renderDiscovery(){
  $('discoverySources').textContent=discoveryJob?.candidate?.source_urls?'Loetud lehed: '+discoveryJob.candidate.source_urls.join(' · '):'';
 }
 async function discoveryRequest(body){
- const owner=user,captured=epoch,seq=++discoveryEpoch;if(!owner)return;
+ if(!user||(!body&&discoveryBusy))return;
+ const owner=user,captured=epoch,seq=++discoveryEpoch;
  const token=await owner.getIdToken(true);if(captured!==epoch)return;
  const response=await fetch('https://adhalla-workspace-api-184522982163.europe-north1.run.app/v1/workspaces/'+encodeURIComponent(owner.uid)+'/business_discovery',{
   method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},
@@ -63,8 +65,22 @@ async function discoveryRequest(body){
  discoveryJob=data;discoveryError='';renderDiscovery();
 }
 $('generateBusiness').onclick=async()=>{
- if($('generateBusiness').disabled)return;const captured=epoch;if(dirty||!savedWorkspace){await saveWorkspace();if(captured!==epoch||dirty||!savedWorkspace)return;}await refreshConfirmation();if(!businessConfirmation?.can_confirm)return;discoveryBusy=true;discoveryError='';renderDiscovery();
- try{await discoveryRequest({request_id:crypto.randomUUID(),draft_digest:businessConfirmation.draft_digest});}
+ if($('generateBusiness').disabled||savingWorkspace)return;
+ const captured=epoch,owner=user;
+ discoveryBusy=true;discoveryError='';renderDiscovery();
+ try{
+  if(dirty||!savedWorkspace){
+   await saveWorkspace();
+   if(captured!==epoch)return;
+   if(dirty||!savedWorkspace){discoveryError='Uuringu alustamiseks salvesta esmalt vormil olev info.';return;}
+  }
+  const view=await profileRequest(owner);
+  if(captured!==epoch)return;
+  if(!view?.draft_digest||!matchesSavedProfile(view,currentBusinessValues())||dirty){
+   discoveryError='Uuringu alustamiseks kontrolli ettevõtte nime ja veebiaadressi ning salvesta muudatused.';return;
+  }
+  await discoveryRequest({request_id:crypto.randomUUID(),draft_digest:view.draft_digest});
+ }
  catch{if(captured===epoch)discoveryError='Uuringut ei saanud alustada. Kontrolli salvestatud nime ja veebilehte ning proovi uuesti.';}
  finally{if(captured===epoch){discoveryBusy=false;renderDiscovery();}}
 };
@@ -101,7 +117,7 @@ async function profileRequest(owner,body,action='confirm'){
 async function refreshConfirmation(){
  if(!user||!savedWorkspace||confirmationBusy)return;
  const captured=epoch,version=++confirmationEpoch,owner=user;
- try{const view=await profileRequest(owner);if(captured!==epoch||version!==confirmationEpoch)return;businessConfirmation=view;refreshKnowledge();if(!detailsDirty)populateDetails(view.draft_details?.details||view.confirmed?.details||emptyDetails());renderConfirmation();}
+ try{const view=await profileRequest(owner);if(captured!==epoch||version!==confirmationEpoch)return;businessConfirmation=view;refreshKnowledge();if(!detailsDirty){populateDetails(view.draft_details?.details||view.confirmed?.details||emptyDetails());displayedDetailsVersion=view.draft_details?.version||null;}renderConfirmation();}
  catch{if(captured===epoch&&version===confirmationEpoch){businessConfirmation=null;renderConfirmation();$('businessConfirmationStatus').textContent='Kinnituse kontroll ei õnnestunud. Salvestatud info on alles; proovi „Värskenda vaadet”.';}}
 }
 $('confirmBusiness').onclick=async()=>{
@@ -125,7 +141,7 @@ async function registerWorkspace(){
  finally{if(capture===epoch)registering=false;}
 }
 function clearWorkspace() {
-  detailsDirty=false;discoveryJob=null;discoveryBusy=false;discoveryError='';++discoveryEpoch;++formRevision;populateDetails(emptyDetails());
+  savingWorkspace=false;displayedDetailsVersion=null;detailsDirty=false;discoveryJob=null;discoveryBusy=false;discoveryError='';++discoveryEpoch;++formRevision;populateDetails(emptyDetails());
   businessConfirmation=null;confirmationBusy=false;++confirmationEpoch;
   registered=false;registering=false;permanentId=null;questionsUI?.destroy();questionsUI=null;questionApi.start(null);$('businessOverview').hidden=true;$('promotionStatus').textContent='';
   knowledgePending();
@@ -193,8 +209,9 @@ onAuthStateChanged(auth, current => {
     canSave = true;
     if(snapshot.exists()&&!snapshot.metadata.hasPendingWrites&&!snapshot.metadata.fromCache){registerWorkspace();refreshConfirmation();discoveryRequest().catch(()=>{});}
 
-    $('saveWorkspace').disabled = false;
-    message(snapshot.exists() ? '' : 'Alusta oma ettevõtte põhiinfost. Sinu tööruum on teistest eraldatud.');
+    $('saveWorkspace').disabled = savingWorkspace;
+    if(!savingWorkspace && (!snapshot.exists() || $('message').textContent==='Laadin sinu tööruumi…'))
+      message(snapshot.exists() ? '' : 'Alusta oma ettevõtte põhiinfost. Sinu tööruum on teistest eraldatud.');
   }, () => {
     if (thisEpoch !== epoch) return;
     clearWorkspace();
@@ -212,8 +229,9 @@ $('refreshWorkspace').addEventListener('click', () => {
 });
 async function saveWorkspace(event) {
   event?.preventDefault();
-  if (!user || $('saveWorkspace').disabled) return;
-  const currentEpoch = epoch;
+  if (!user || savingWorkspace || $('saveWorkspace').disabled) return;
+  const currentEpoch = epoch, owner = user, detailsVersion = displayedDetailsVersion;
+  let baseSaved = false;
   const savedRevision=formRevision,savedDetails=readDetails(),saveDetails=detailsDirty;
   const business = Object.fromEntries(fields.map(key => [key, $(key).value.trim()]));
   if (!business.name) { $('name').focus(); return; }
@@ -222,21 +240,37 @@ async function saveWorkspace(event) {
     try { const url = new URL(business.website); if (!['http:','https:'].includes(url.protocol) || url.username || url.password) throw new Error(); }
     catch { message('Sisesta korrektne avaliku veebilehe aadress.'); return; }
   }
+  savingWorkspace = true;
   $('saveWorkspace').disabled = true; message('Salvestan…');
   try {
     const target = doc(database,'workspaces',user.uid);
     if (savedWorkspace) await updateDoc(target,{business,updated_at:serverTimestamp()});
     else await setDoc(target,{schema_version:1,owner_uid:user.uid,member_uids:[user.uid],status:'active',business,created_at:serverTimestamp(),updated_at:serverTimestamp()});
-    if (currentEpoch === epoch) {
-      await refreshConfirmation();
-      if(saveDetails&&businessConfirmation?.draft_digest){
-        await profileRequest(user,{request_id:crypto.randomUUID(),base_version:businessConfirmation.draft_details?.version||null,draft_digest:businessConfirmation.draft_digest,details:savedDetails},'draft');
-        if(savedRevision===formRevision)detailsDirty=false;
-      }
-      if(savedRevision===formRevision)dirty=false;message(dirty?'Varasem sisestus salvestati; viimased muudatused vajavad veel salvestamist.':'Ettevõtte info on salvestatud.');await refreshConfirmation();
+    if (currentEpoch !== epoch) return;
+    baseSaved = true;
+    if (saveDetails) {
+      const view = await profileRequest(owner);
+      if (currentEpoch !== epoch) return;
+      if (!view?.draft_digest || !matchesSavedProfile(view,business)) throw new Error('Draft changed');
+      const result = await profileRequest(owner, {
+        request_id:crypto.randomUUID(), base_version:detailsVersion,
+        draft_digest:view.draft_digest, details:savedDetails
+      }, 'draft');
+      if (currentEpoch !== epoch) return;
+      displayedDetailsVersion=result.version;
+      if (savedRevision===formRevision) detailsDirty=false;
     }
-  } catch { if (currentEpoch === epoch) message('Salvestamine ei õnnestunud. Kontrolli ühendust ja ligipääsu.'); }
-  finally { if (currentEpoch === epoch && canSave) $('saveWorkspace').disabled = false; }
+    if (savedRevision===formRevision) dirty=false;
+    message(dirty?'Viimased muudatused vajavad veel salvestamist.':'Ettevõtte info on salvestatud.');
+    await refreshConfirmation();
+  } catch (error) {
+    if (currentEpoch === epoch) {
+      if(error.status===409) message('Lisaväljade salvestatud versioon muutus. Kopeeri oma muudatused ja ava võrdlemiseks värske vaade.');
+      else message(baseSaved?'Põhiinfo on salvestatud. Lisaväljad on vormis alles. Proovi uuesti salvestada.':'Salvestamine ei õnnestunud. Kontrolli ühendust ja ligipääsu.');
+    }
+  } finally {
+    if (currentEpoch === epoch) { savingWorkspace=false; $('saveWorkspace').disabled=!canSave; }
+  }
 }
 $('workspaceForm').addEventListener('submit',saveWorkspace);
 
